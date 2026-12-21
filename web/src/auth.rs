@@ -124,7 +124,8 @@ where
         let auth = AuthSession::from_request_parts(parts, _state)
             .await
             .map_err(|e| anyhow!(e.1))?;
-        auth.user
+        auth.user()
+            .await
             .ok_or_else(|| Error::Unauthorized("No logged in user".to_string()))
     }
 }
