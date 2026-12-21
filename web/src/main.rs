@@ -210,6 +210,7 @@ async fn app(shared_state: AppState) -> Result<(Router, Router)> {
                         .on_response(DefaultOnResponse::new().include_headers(true)),
                 )
                 .propagate_x_request_id()
+                .layer(tower_http::csrf::CsrfLayer::new())
                 .layer(auth_layer)
                 .layer(middleware::from_fn_with_state(
                     shared_state.clone(),
