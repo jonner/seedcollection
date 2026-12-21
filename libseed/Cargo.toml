@@ -11,8 +11,6 @@ description = "A library for managing wild seed collections"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-# shared workspace dependencies
-anyhow.workspace = true
 serde.workspace = true
 sqlx = { workspace = true, features = [ "sqlite", "runtime-tokio", "time" ] }
 strum_macros.workspace = true
