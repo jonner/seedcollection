@@ -383,6 +383,7 @@ async fn error_mapper(
     let server_error = response.extensions().get::<Arc<Error>>();
     let client_status = server_error.map(|se| se.as_ref().to_client_status());
 
+    let user = auth.user().await;
     let error_response = client_status.map(|(status_code, client_error)| {
         if is_htmx {
             // don't print out a fancy error page for HTMX since it will just get inserted inside a
@@ -404,7 +405,7 @@ async fn error_mapper(
                     context!(status_code => status_code.as_u16(),
                     status_reason => status_code.canonical_reason(),
                     client_error => client_error,
-                    user => auth.user,
+                    user => user,
                     request_id => headers.get("x-request-id").map(|h| h.to_str().unwrap_or("")),
                     ),
                 ),

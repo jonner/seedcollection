@@ -30,7 +30,7 @@ async fn login_required(
     request: Request,
     next_layer: Next,
 ) -> Response {
-    if auth.user.is_some() {
+    if auth.user().await.is_some() {
         next_layer.run(request).await
     } else {
         // FIXME: this might not be the correct url to redirect to after login.
@@ -97,7 +97,7 @@ async fn root(
     State(app): State<AppState>,
 ) -> Result<impl IntoResponse, Error> {
     tracing::info!("root");
-    Ok(app.render_template(key, context!(user => auth.user)))
+    Ok(app.render_template(key, context!(user => auth.user().await)))
 }
 
 #[derive(Serialize)]

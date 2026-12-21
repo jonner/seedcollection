@@ -120,12 +120,12 @@ async fn show_login(
     State(app): State<AppState>,
     Query(NextUrl { next }): Query<NextUrl>,
 ) -> Result<impl IntoResponse, Error> {
-    Ok(app.render_template(key, context!(user => auth.user, next => next)))
+    Ok(app.render_template(key, context!(user => auth.user().await, next => next)))
 }
 
 async fn do_login(
     State(app): State<AppState>,
-    mut auth: AuthSession,
+    auth: AuthSession,
     Form(creds): Form<Credentials>,
 ) -> Result<impl IntoResponse, Error> {
     let user = auth
@@ -144,7 +144,7 @@ async fn do_login(
     ))
 }
 
-async fn logout(mut auth: AuthSession) -> impl IntoResponse {
+async fn logout(auth: AuthSession) -> impl IntoResponse {
     match auth.logout().await {
         Ok(_) => Redirect::to("login").into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
@@ -182,7 +182,7 @@ async fn show_verification(
                     .into(),
             )
         });
-    Ok(app.render_template(key, context!(message => message, user => auth.user)))
+    Ok(app.render_template(key, context!(message => message, user => auth.user().await)))
 }
 
 async fn verify_user(
