@@ -84,12 +84,7 @@ pub(crate) async fn handle_command(
             let filter = builder.build();
             let samples = Sample::load_all(Some(filter), sort, None, db).await?;
             let str = match output.full {
-                true => {
-                    let records = samples
-                        .into_iter()
-                        .filter_map(|s| SampleRowFull::new(s).ok());
-                    output::format_seq(records, output.format)?
-                }
+                true => format_full_samples(samples, output.format)?,
                 false => {
                     let records = samples.into_iter().filter_map(|s| SampleRow::new(s).ok());
                     output::format_seq(records, output.format)?
@@ -381,4 +376,83 @@ fn month_prompt<'p>() -> inquire::CustomType<'p, time::Month> {
         let n: u8 = val.parse().map_err(|_| ())?;
         time::Month::try_from(n).map_err(|_| ())
     })
+}
+
+fn format_full_samples(samples: Vec<Sample>, format: output::OutputFormat) -> Result<String> {
+    let records = samples
+        .into_iter()
+        .map(|s| SampleRowFull::new(s, &format))
+        .collect::<Result<Vec<_>, _>>()?;
+    output::format_seq(records, format)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::output::OutputFormat;
+    use libseed::{
+        source::Source,
+        taxonomy::{Rank, Taxon},
+    };
+    use serde_json::{Value, json};
+
+    fn sample() -> Sample {
+        let mut sample = Sample::new(42, 1, 7, None, Some(2024), None, None, Certainty::Certain);
+        sample.id = 10;
+        sample.taxon = Taxon {
+            id: 42,
+            rank: Rank::Species,
+            complete_name: "Example".into(),
+            name1: None,
+            name2: None,
+            name3: None,
+            vernaculars: vec![],
+            native_status: None,
+            parentid: None,
+            seq: None,
+            germination: None,
+        }
+        .into();
+        sample.source = Source {
+            id: 7,
+            name: "Garden, North".into(),
+            description: None,
+            latitude: None,
+            longitude: None,
+            userid: 1,
+        }
+        .into();
+        sample
+    }
+
+    #[test]
+    fn full_sample_exports_include_related_ids() -> Result<()> {
+        let expected = json!([{
+            "id": 10,
+            "taxon": {"id": 42, "name": "Example"},
+            "source": {"id": 7, "name": "Garden, North"},
+            "date": "2024",
+            "quantity": null,
+        }]);
+        let json = format_full_samples(vec![sample()], OutputFormat::Json)?;
+        let yaml = format_full_samples(vec![sample()], OutputFormat::Yaml)?;
+        assert_eq!(serde_json::from_str::<Value>(&json)?, expected);
+        assert_eq!(serde_yaml::from_str::<Value>(&yaml)?, expected);
+        Ok(())
+    }
+
+    #[test]
+    fn full_sample_csv_and_table_keep_display_names() -> Result<()> {
+        let mut sample = sample();
+        sample.certainty = Certainty::Uncertain;
+        let csv = format_full_samples(vec![sample.clone()], OutputFormat::Csv)?;
+        assert_eq!(
+            csv,
+            "id,taxon,source,date,quantity\n10,Example(?),\"Garden, North\",2024,\n"
+        );
+        let table = format_full_samples(vec![sample], OutputFormat::Table)?;
+        assert!(table.contains("Example(?)"));
+        assert!(table.contains("Garden, North"));
+        Ok(())
+    }
 }

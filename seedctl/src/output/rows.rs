@@ -1,3 +1,4 @@
+use super::OutputFormat;
 use anyhow::Result;
 use futures::future::try_join_all;
 use libseed::{
@@ -37,31 +38,48 @@ impl TryFrom<Sample> for SampleRow {
     }
 }
 
+#[derive(Serialize)]
+#[serde(untagged)]
+enum SampleReference {
+    Name(String),
+    Object { id: i64, name: String },
+}
+
+impl SampleReference {
+    fn new(id: i64, name: String, format: &OutputFormat) -> Self {
+        match format {
+            OutputFormat::Json | OutputFormat::Yaml => Self::Object { id, name },
+            OutputFormat::Csv | OutputFormat::Table => Self::Name(name),
+        }
+    }
+
+    fn name(&self) -> &str {
+        match self {
+            Self::Name(name) | Self::Object { name, .. } => name,
+        }
+    }
+}
+
 #[derive(Tabled, Serialize)]
 #[tabled(rename_all = "PascalCase")]
 pub(crate) struct SampleRowFull {
     id: i64,
-    taxon: String,
-    source: String,
+    #[tabled(display = "SampleReference::name")]
+    taxon: SampleReference,
+    #[tabled(display = "SampleReference::name")]
+    source: SampleReference,
     date: String,
     #[tabled(display("tabled::derive::display::option", ""))]
     quantity: Option<f64>,
 }
 
-impl TryFrom<Sample> for SampleRowFull {
-    type Error = libseed::Error;
-
-    fn try_from(sample: Sample) -> Result<Self, Self::Error> {
-        Self::new(sample)
-    }
-}
-
 impl SampleRowFull {
-    pub(crate) fn new(sample: Sample) -> Result<Self, libseed::Error> {
+    pub(crate) fn new(sample: Sample, format: &OutputFormat) -> Result<Self, libseed::Error> {
+        let source = sample.source.object()?;
         Ok(Self {
             id: sample.id,
-            taxon: sample.taxon_display_name()?,
-            source: sample.source.object()?.name.clone(),
+            taxon: SampleReference::new(sample.taxon.id(), sample.taxon_display_name()?, format),
+            source: SampleReference::new(source.id, source.name.clone(), format),
             date: match (sample.month, sample.year) {
                 (Some(m), Some(y)) => format!("{m}/{y}"),
                 (None, Some(y)) => y.to_string(),

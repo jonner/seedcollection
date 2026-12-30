@@ -32,6 +32,12 @@ The `seedctl` binary can be run with from the working directory via `cargo run
 -p seedctl`. Alternatively, you can install it to somewhere in your path (via
 `cargo install`) and run it with the binary name `seedctl`.
 
+`seedctl sample list --full --format json` includes each sample's taxon and
+source as objects with `id` and `name` fields. The same applies to YAML.
+For example, use `.source.name` for the display name and `.source.id` to tell
+apart sources with the same name. Table, CSV and compact list output keep
+the original display names.
+
 ### The Web Application
 In order to run the web application, several javascript packages need to be
 installed. If you want to run the web application directly from the command
